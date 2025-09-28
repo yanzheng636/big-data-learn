@@ -75,7 +75,6 @@ class ProducerClient:
             'bootstrap.servers': self.broker,
             'client.id': os.getpid(),
             'error_cb': self._error_callback,
-            # fixme 默认是1mb ，不建议开启这个参数
         }
         return Producer(conf)
 
@@ -90,9 +89,8 @@ class ProducerClient:
         if err is not None:
             logger.exception(f"Message Delivery Failed :{err} msg {msg}")
         else:
-            logger.info(
-                'Message delivered to {} [{}] offset: {} key: {}'.format(msg.topic(), msg.partition(), msg.offset(),
-                                                                         msg.key()))
+            logger.info('Message delivered to {} [{}] offset: {} key: {}'.format(msg.topic(), msg.partition(), msg.offset(),
+                                                                                 msg.key()))
 
     @staticmethod
     def _error_callback(err):

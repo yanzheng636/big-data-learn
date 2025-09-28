@@ -3,7 +3,7 @@ from pyspark.sql.functions import *
 from pyspark.sql.types import *
 from pyspark.ml.feature import VectorAssembler
 from pyspark.sql.window import Window
-from xgboost.spark import SparkXGBClassifier
+from xgboost.spark import SparkXGBClassifier, SparkXGBRegressor
 
 
 class SparkFeatureProcessor:
@@ -73,6 +73,7 @@ class SparkModelTrainer(SparkFeatureProcessor):
     def __init__(self, app_model, model_kwargs: dict):
         super().__init__(app_model)
         self.model_kwargs = model_kwargs
+        self.model = None
 
     @staticmethod
     def _assembler_feature(df, inputs: List, output: str, label_name: str):
@@ -81,8 +82,15 @@ class SparkModelTrainer(SparkFeatureProcessor):
         train_data, test_data = assembler.randomSplit([0.7, 0.3], seed=42)
         return train_data, test_data
 
-    def build_model(self):
-        pass
+    def build_model(self, model_param: dict):
+        self.model_kwargs.update(model_param)
+        if self.model_kwargs["objective"] == "reg:squarederror":
+            model = SparkXGBRegressor(**self.model_kwargs)
+        elif self.model_kwargs["objective"] == "binary:logistic":
+            model = SparkXGBClassifier(**self.model_kwargs)
+        else:
+            raise ValueError("Invalid objective function")
+        self.model = model
 
     def train(self):
         df = self.spark.read.csv("./coalesce")
@@ -95,16 +103,25 @@ class SparkModelTrainer(SparkFeatureProcessor):
         model = SparkXGBClassifier(
 
         )
-        model.save("./linear_regression.model")
+
+    def model_save(self):
+        self.model.save("./linear_regression.model")
+
+def model_convert():
+    """
+    将训练好的模型转换为
+    :return:
+    """
+
 
 
 if __name__ == '__main__':
-    spark = SparkModelTrainer("FeatureProcessing", model_kwargs={
+    spark_trainer = SparkModelTrainer("FeatureProcessing", model_kwargs={
         "objective": "reg:squarederror",
         "num_round": 100,
         "max_depth": 5,
         "eta": 0.1,
         "subsample": 0.8,
-        "colsample_bytree": 0.8,
     })
-    spark.train()
+    spark_trainer.build_model({"colsample_bytree": 0.8, })
+    spark_trainer.train()
